@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  /* ============================================================
+     G90XER LIVE VIEWER COUNTER — OBS Browser Source
+     ------------------------------------------------------------
+     HOW TO USE:
+     1. Add as a Browser Source in OBS.
+     2. Set the CHANNEL variable below (currently "g90xer") to
+        his exact Twitch username if it's different.
+     3. Recommended source size: ~220px wide x 60px tall
+        (it will scale to whatever box you give it).
+     4. Pulls the live viewer count from Twitch every 20 seconds.
+        No API key needed — uses a public read-only lookup.
+     5. If he's offline, it shows "OFFLINE" instead of a number.
+     ============================================================ */
+
+  :root{
+    --red: #ff1f2b;
+    --red-glow: rgba(255,31,43,0.55);
+  }
+
+  html, body{
+    margin:0;
+    padding:0;
+    width:100%;
+    height:100%;
+    background: transparent;
+    overflow:hidden;
+    font-family: 'Trebuchet MS', Impact, sans-serif;
+  }
+
+  .counter-wrap{
+    position:relative;
+    width:100%;
+    height:100%;
+    box-sizing:border-box;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  .plate{
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:8px 20px;
+    background: rgba(40,4,7,0.85);
+    border: 3px solid var(--red);
+    box-shadow:
+      0 0 8px var(--red),
+      0 0 16px var(--red-glow),
+      inset 0 0 12px rgba(255,31,43,0.2);
+  }
+
+  .dot{
+    width:9px;
+    height:9px;
+    border-radius:50%;
+    background: var(--red);
+    box-shadow: 0 0 6px var(--red), 0 0 12px var(--red-glow);
+    animation: dot-pulse 1.6s ease-in-out infinite;
+    flex-shrink:0;
+  }
+
+  @keyframes dot-pulse{
+    0%, 100%{ opacity:1; transform:scale(1); }
+    50%{ opacity:0.4; transform:scale(0.75); }
+  }
+
+  .label{
+    display:flex;
+    flex-direction:column;
+    line-height:1.05;
+  }
+
+  .label .tag{
+    font-size:10px;
+    letter-spacing:2px;
+    color: var(--red);
+    opacity:0.85;
+    font-weight:700;
+  }
+
+  .label .count{
+    font-size:22px;
+    font-weight:900;
+    letter-spacing:1px;
+    color:#fff;
+    text-shadow: 0 0 6px var(--red), 0 0 14px var(--red-glow);
+    transition: opacity 0.2s ease;
+  }
+
+  .label .count.bump{
+    animation: bump 0.4s ease;
+  }
+
+  @keyframes bump{
+    0%{ transform:scale(1); }
+    30%{ transform:scale(1.18); }
+    100%{ transform:scale(1); }
+  }
+</style>
+</head>
+<body>
+
+  <div class="counter-wrap">
+    <div class="plate">
+      <div class="dot"></div>
+      <div class="label">
+        <span class="tag">VIEWERS</span>
+        <span class="count" id="count">—</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Set this to his exact Twitch login name (lowercase, no spaces)
+    const CHANNEL = "g90xer";
+
+    const countEl = document.getElementById("count");
+    let lastValue = null;
+
+    async function fetchViewers() {
+      try {
+        // Public, no-auth Twitch viewer count lookup
+        const res = await fetch(`https://decapi.me/twitch/viewercount/${CHANNEL}`);
+        const text = (await res.text()).trim();
+
+        // decapi returns things like "5623" when live,
+        // or a message like "g90xer is offline" when not live.
+        const num = parseInt(text.replace(/[^0-9]/g, ""), 10);
+
+        if (!isNaN(num) && /^[0-9]+$/.test(text)) {
+          updateCount(num.toLocaleString());
+        } else if (!isNaN(num) && text.toLowerCase().indexOf("offline") === -1) {
+          updateCount(num.toLocaleString());
+        } else {
+          updateCount("OFFLINE");
+        }
+      } catch (err) {
+        // Network hiccup — keep showing the last known value
+        console.error("Viewer count fetch failed:", err);
+      }
+    }
+
+    function updateCount(newValue) {
+      if (newValue !== lastValue) {
+        countEl.textContent = newValue;
+        countEl.classList.remove("bump");
+        void countEl.offsetWidth; // restart animation
+        countEl.classList.add("bump");
+        lastValue = newValue;
+      }
+    }
+
+    fetchViewers();
+    setInterval(fetchViewers, 20000); // refresh every 20s
+  </script>
+
+</body>
+</html>
